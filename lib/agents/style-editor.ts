@@ -1,0 +1,38 @@
+import "server-only";
+import { MODELS } from "@/lib/ai/models";
+import {
+  callStructured,
+  RejectedOutputError,
+  textBlock,
+  untrusted,
+  type AgentResult,
+} from "@/lib/ai/client";
+import { STYLE_EDITOR_SYSTEM } from "@/lib/ai/prompts";
+import { EditedSchema, type Draft, type Edited } from "@/lib/ai/schemas";
+import { sameMarkers } from "./sources";
+
+export async function runStyleEditor(
+  draft: Draft,
+): Promise<AgentResult<Edited>> {
+  const result = await callStructured({
+    system: STYLE_EDITOR_SYSTEM,
+    content: [
+      textBlock(untrusted("draft", JSON.stringify(draft, null, 2))),
+      textBlock("Edit this post."),
+    ],
+    schema: EditedSchema,
+    model: MODELS.fast,
+    effort: "low",
+  });
+
+  // Guard: the editor must not add or drop source markers. If it did, the
+  // caller keeps the fact-checked draft instead.
+  if (!sameMarkers(draft.markdown, result.data.markdown)) {
+    throw new RejectedOutputError(
+      "The style editor changed the source markers, so its edit was rejected",
+      result.usage,
+      result.model,
+    );
+  }
+  return result;
+}

@@ -6,4 +6,15 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
+## Self generated instructions, not AI
+This block will give specific instructions to any agent that ever works inside this folder:
+1. Do not overengineer your tasks and responses; keep your grammar output as basic as can be.
+2. Keep code as basic as possible; only use sophisticated code structure when necessary.
+3. Security is of the utmost importance; ensure to meet up with web security standards.
+4. Abstract code whenever possible; i like to keep a clean, dry and readable codebase.
+5. You are allowed to give technical advice on new technologies that can be used and how to generally get better code output.
+6. Always aim for good optimization of the app i.e. request and response speed, caching, and stuff like that.
+7. During the development, any task you think can be a reoccuring one, tell me so I can save it as a skill.
+8. I am a curious developer, so don't just use new tech or write new code (not all code actually, just code that i might not be familiar to) without giving a basic explanation of what they do.
+9. Browse online for any used technology's verified document to get up to date information on the technology.
 <!-- END:nextjs-agent-rules -->
