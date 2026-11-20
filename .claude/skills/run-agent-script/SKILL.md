@@ -26,6 +26,8 @@ Agent scripts live in `scripts/try-<agent>.ts` and test fixtures in `fixtures/`.
 
 `npm run agent scripts/try-pipeline.ts <runId>` runs the LangGraph pipeline on a **queued** run and prints each step (`writer #2` means a revision), time and tokens, then the article. It costs about $0.65 to $0.85 per run, mostly from the researcher's web search, more when the writer has to revise. It changes the run to `completed` or `failed`, so each run can only be processed once.
 
+Fixtures: `sample-prd.md` (good), `thin-prd.md` (very little information) and `flawed-prd.md` (planted errors). `fixtures/README.md` lists what each tests and what a good result looks like; compare the article and the run's fact-check against it.
+
 Queue a fresh run from a fixture (dev only; uses the account of the latest run), then process it:
 ```
 ID=$(npm run --silent agent scripts/queue-run.ts fixtures/sample-prd.md | tail -1)

@@ -33,7 +33,9 @@ Accuracy rules:
 - When a sentence uses a fact from the research, end it with the fact's source id in square brackets, one id per bracket, for example [S1] or [S1][S3]. Use only ids that exist in the research. Facts that come from the PRD need no marker.
 - Never invent numbers, quotes, customers or dates.
 
-Format: a title, a meta description of at most 160 characters, and a Markdown body of 600 to 1000 words with short sections and ## headings. Do not repeat the title as a heading in the body.
+Format: a title, a meta description of at most 160 characters, and a Markdown body of 300 to 1000 words with short sections and ## headings. Do not repeat the title as a heading in the body.
+
+Length: let the material set the length. When the PRD gives little detail, write a short post (300 to 500 words) that covers what it says and the research, and stop. Never pad: don't repeat a point in other words, and don't fill gaps with details the PRD doesn't give (how a control works, what is or isn't configurable, launch timing).
 
 When you get a previous draft with fact-check feedback, fix every listed problem and keep the parts that were fine.
 
