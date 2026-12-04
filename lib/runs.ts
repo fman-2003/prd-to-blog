@@ -42,6 +42,29 @@ export const AGENT_LABELS: Record<AgentName, string> = {
   style_editor: "Style editor",
 };
 
+// The agents in the order a run calls them.
+export const AGENT_ORDER: AgentName[] = [
+  "researcher",
+  "writer",
+  "fact_checker",
+  "style_editor",
+];
+
+// One line on what each agent does, for the UI.
+export const AGENT_ROLES: Record<AgentName, string> = {
+  researcher: "Searches the web for context and sources.",
+  writer: "Drafts the post from the PRD and the research.",
+  fact_checker: "Checks every claim against the PRD and sources.",
+  style_editor: "Tightens the wording without changing facts.",
+};
+
+// How many times the fact-checker can send a draft back to the writer.
+export const MAX_REVISIONS = 2;
+
+// In run_steps.live_text, a line starting with this begins a new part
+// (thinking, output, a web search). The run page styles it as a heading.
+export const LIVE_MARKER = "▸ ";
+
 export type FinalArticle = Draft & {
   sources: Source[];
   unresolvedClaims: string[]; // fact-check problems left after the last attempt
@@ -69,11 +92,16 @@ export type RunStep = {
   attempt: number;
   status: StepStatus;
   output: unknown; // the agent's result, or { error } if it failed
+  live_text: string; // what it generated while working (thinking, output)
   duration_ms: number | null;
   input_tokens: number;
   output_tokens: number;
   started_at: string;
 };
+
+// A step as the agent graph (a client component) gets it: the output is
+// replaced by its short summary lines. See toGraphSteps in step-summary.ts.
+export type GraphStep = Omit<RunStep, "output"> & { summary: string[] };
 
 export function isActive(status: RunStatus): boolean {
   return status === "queued" || status === "running";
@@ -87,4 +115,11 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
 
 export function formatDate(iso: string): string {
   return `${dateFormat.format(new Date(iso))} UTC`;
+}
+
+// 42300 -> "42.3s", 151000 -> "2m 31s"
+export function formatDuration(ms: number): string {
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
+  const total = Math.round(ms / 1000);
+  return `${Math.floor(total / 60)}m ${total % 60}s`;
 }

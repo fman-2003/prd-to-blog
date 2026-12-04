@@ -29,22 +29,28 @@ export async function createRun(
     return { error: "Could not save the run. Please try again.", values };
   };
 
-  // A dead run would otherwise block new ones forever.
-  try {
-    await failStuckRuns(user.id);
-  } catch (error) {
-    return failed("createRun stuck-run cleanup failed", error);
-  }
-
   const supabase = await createClient();
-
-  // Each run costs money: cap runs per user per 24 hours.
   const since = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
-  const { count, error: countError } = await supabase
-    .from("runs")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", user.id)
-    .gte("created_at", since);
+
+  // Two checks that don't depend on each other, so Promise.all runs them at
+  // the same time instead of one after the other:
+  // - clean up dead runs, which would otherwise block new ones forever
+  //   (turned into a value, so one failure doesn't hide the other result),
+  // - count today's runs: each run costs money, so there is a daily cap.
+  const [cleanupError, { count, error: countError }] = await Promise.all([
+    failStuckRuns(user.id).then(
+      () => null,
+      (error: unknown) => error,
+    ),
+    supabase
+      .from("runs")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .gte("created_at", since),
+  ]);
+  if (cleanupError) {
+    return failed("createRun stuck-run cleanup failed", cleanupError);
+  }
   if (countError) return failed("createRun count failed", countError);
   if ((count ?? 0) >= DAILY_RUN_LIMIT) {
     return {

@@ -1,14 +1,17 @@
-// Which Claude model each job uses, and what it costs.
-// Shared by the server and scripts: no server-only imports here.
+// Which Claude model each choice means, and what it costs.
+// Shared by the server, the browser and scripts: no server-only imports here.
 
+// Users pick "opus" or "sonnet" per agent (lib/agent-settings.ts). To move to
+// a newer model, change the id here; saved choices keep working.
 export const MODELS = {
-  // The accuracy gate (fact-checker): the strongest model.
-  strong: "claude-opus-5-5",
-  // Everything else: half the price.
-  fast: "claude-sonnet-5-5",
+  // The strongest model.
+  opus: "claude-opus-5-5",
+  // Faster and half the price.
+  sonnet: "claude-sonnet-5-5",
 } as const;
 
-export type Model = (typeof MODELS)[keyof typeof MODELS];
+export type ModelChoice = keyof typeof MODELS;
+export type Model = (typeof MODELS)[ModelChoice];
 
 // US dollars per 1 million tokens (input, output). Cache reads cost less, so
 // costs computed from these are an upper bound.
@@ -18,13 +21,13 @@ export const MODEL_PRICES: Record<Model, { input: number; output: number }> = {
 };
 
 // Upper-bound cost of one call. An unknown model (for example a refusal
-// fallback) is priced like the strong model, to stay on the safe side.
+// fallback) is priced like Opus, to stay on the safe side.
 export function maxCost(
   model: string,
   inputTokens: number,
   outputTokens: number,
 ): number {
   const price =
-    MODEL_PRICES[model as Model] ?? MODEL_PRICES[MODELS.strong];
+    MODEL_PRICES[model as Model] ?? MODEL_PRICES[MODELS.opus];
   return (inputTokens * price.input + outputTokens * price.output) / 1_000_000;
 }

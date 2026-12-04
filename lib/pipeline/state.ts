@@ -6,6 +6,7 @@ import {
   ResearchSchema,
   type FactCheck,
 } from "@/lib/ai/schemas";
+import { MAX_REVISIONS } from "@/lib/runs";
 
 // The shared state every node reads. A node returns only the fields it
 // changes; a new value replaces the old one.
@@ -20,7 +21,8 @@ export const PipelineState = new StateSchema({
 
 export type PipelineStateValue = typeof PipelineState.State;
 
-export const MAX_REVISIONS = 2;
+// Lives in lib/runs.ts so the UI can show it without loading LangGraph.
+export { MAX_REVISIONS };
 
 // Router after the fact-checker: back to the writer while the draft fails and
 // revisions are left, otherwise on to the style editor. If it still fails

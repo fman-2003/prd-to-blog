@@ -1,4 +1,5 @@
 import "server-only";
+import { loadAgentSettings } from "@/lib/agent-settings";
 import { sourceMarkers } from "@/lib/agents/sources";
 import type { FinalArticle } from "@/lib/runs";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -23,7 +24,11 @@ export async function startPipeline(runId: string): Promise<FinalArticle> {
   const ctx: PipelineContext = { db, runId, userId: run.user_id };
 
   try {
-    const state = await buildGraph(ctx).invoke({ prdText: run.prd_text });
+    // Read once, here: changing settings mid-run only affects the next run.
+    const settings = await loadAgentSettings(db, run.user_id);
+    const state = await buildGraph(ctx, settings).invoke({
+      prdText: run.prd_text,
+    });
 
     const finalDraft = state.finalDraft ?? state.draft;
     if (!finalDraft || !state.research) {

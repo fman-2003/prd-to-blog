@@ -22,12 +22,18 @@ export function LoginForm() {
           type="email"
           required
           autoComplete="email"
+          spellCheck={false}
+          placeholder="you@company.com"
           defaultValue={state.values?.email}
           className={inputClass}
         />
       </div>
-      <button type="submit" disabled={pending} className={buttonClass}>
-        {pending ? "Sending..." : "Send sign-in link"}
+      <button
+        type="submit"
+        disabled={pending}
+        className={`${buttonClass} w-full`}
+      >
+        {pending ? "Sending…" : "Send sign-in link"}
       </button>
       {linkFailed && !state.error && !state.message && (
         <FormMessage state={{ error: "That sign-in link is invalid or expired. Request a new one." }} />

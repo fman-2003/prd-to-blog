@@ -1,18 +1,23 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/login-form";
+import { CenteredPage } from "@/components/ui";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const metadata: Metadata = { title: "Sign In" };
 
 export default function LoginPage() {
   return (
-    <main className="mx-auto w-full max-w-sm flex-1 px-6 py-24">
-      <h1 className="text-2xl font-semibold">Sign in</h1>
-      <p className="mt-2 mb-6 text-sm text-zinc-500">We will email you a link. No password needed.</p>
+    <CenteredPage beam>
+      <div className="space-y-1.5">
+        <h1 className="text-xl font-semibold tracking-tight">Sign in</h1>
+        <p className="text-sm text-muted">
+          We will email you a link. No password needed.
+        </p>
+      </div>
       {/* The form reads ?error= from the URL, so it renders at request time. */}
       <Suspense>
         <LoginForm />
       </Suspense>
-    </main>
+    </CenteredPage>
   );
 }

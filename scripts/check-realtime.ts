@@ -33,8 +33,17 @@ function listen(db: SupabaseClient, runId: string, events: string[]) {
           schema: "public",
           table: "run_steps",
           filter: `run_id=eq.${runId}`,
+          // Same columns as the run page asks for (components/use-live-run.ts).
+          select: ["id", "status", "live_text"],
         },
-        (payload) => events.push(`run_steps:${payload.eventType}`),
+        (payload) => {
+          events.push(`run_steps:${payload.eventType}`);
+          const row = payload.new as Record<string, unknown>;
+          if (typeof row.live_text === "string" && row.live_text) {
+            events.push(`live_text:${row.live_text}`);
+          }
+          if ("output" in row) events.push("run_steps:has-output-column");
+        },
       )
       .subscribe((status, error) => {
         if (status === "SUBSCRIBED") resolve(() => db.removeChannel(channel));
@@ -81,12 +90,22 @@ async function main() {
       .from("runs")
       .update({ status: "running", current_stage: "researcher" })
       .eq("id", run.id);
-    await admin.from("run_steps").insert({
-      run_id: run.id,
-      user_id: a.id,
-      agent: "researcher",
-      status: "running",
-    });
+    const { data: step } = await admin
+      .from("run_steps")
+      .insert({
+        run_id: run.id,
+        user_id: a.id,
+        agent: "researcher",
+        status: "running",
+      })
+      .select("id")
+      .single();
+    // What the step logger does while the agent works (lib/pipeline/live-text.ts).
+    await wait(500);
+    await admin
+      .from("run_steps")
+      .update({ live_text: "▸ Thinking\nchecking" })
+      .eq("id", step?.id);
     await wait(4000); // give Realtime time to deliver
 
     check(
@@ -97,6 +116,16 @@ async function main() {
     check(
       "owner receives the new step",
       aEvents.includes("run_steps:INSERT"),
+      aEvents.join(", ") || "no events",
+    );
+    check(
+      "owner receives live text as it is saved",
+      aEvents.includes("live_text:▸ Thinking\nchecking"),
+      aEvents.join(", ") || "no events",
+    );
+    check(
+      "only the selected columns are sent (no output JSON)",
+      !aEvents.includes("run_steps:has-output-column"),
       aEvents.join(", ") || "no events",
     );
     check(

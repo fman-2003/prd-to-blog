@@ -1,5 +1,6 @@
 import type { Draft, Edited, FactCheck, Research } from "@/lib/ai/schemas";
 import type { RunStep } from "@/lib/runs";
+import { wordCount } from "@/lib/step-summary";
 
 // A short, readable summary of what each agent produced.
 // Outputs are written by our own pipeline, but read defensively anyway.
@@ -8,13 +9,13 @@ export function StepOutput({ step }: { step: RunStep }) {
 
   if (step.status === "failed") {
     return (
-      <p className="text-sm text-red-600 dark:text-red-400">
+      <p className="text-sm text-red-300">
         {String(output.error ?? "This step failed.")}
       </p>
     );
   }
   if (step.status === "running") {
-    return <p className="text-sm text-zinc-500">Working...</p>;
+    return <p className="text-sm text-muted">Working…</p>;
   }
 
   switch (step.agent) {
@@ -23,17 +24,17 @@ export function StepOutput({ step }: { step: RunStep }) {
       return (
         <div className="space-y-2 text-sm">
           <p>{research.productSummary}</p>
-          <ul className="list-disc space-y-1 pl-5">
+          <ul className="list-disc space-y-1 pl-5 marker:text-muted">
             {research.keyFacts?.map((fact, index) => (
               <li key={index}>
                 {fact.fact}{" "}
-                <span className="text-zinc-500">
+                <span className="text-muted">
                   {fact.sourceIds.map((id) => `[${id}]`).join("")}
                 </span>
               </li>
             ))}
           </ul>
-          <p className="text-zinc-500">
+          <p className="text-muted">
             {research.sources?.length ?? 0} sources found
           </p>
         </div>
@@ -41,7 +42,7 @@ export function StepOutput({ step }: { step: RunStep }) {
     }
     case "writer": {
       const draft = output as Partial<Draft>;
-      const words = draft.markdown?.split(/\s+/).filter(Boolean).length ?? 0;
+      const words = wordCount(draft.markdown);
       return (
         <p className="text-sm">
           Draft &ldquo;{draft.title}&rdquo;, {words} words.
@@ -57,7 +58,7 @@ export function StepOutput({ step }: { step: RunStep }) {
             claims checked.
           </p>
           {check.problems && check.problems.length > 0 && (
-            <ul className="list-disc space-y-1 pl-5 text-amber-700 dark:text-amber-400">
+            <ul className="list-disc space-y-1 pl-5 marker:text-muted text-amber-300">
               {check.problems.map((problem, index) => (
                 <li key={index}>{problem}</li>
               ))}
@@ -69,7 +70,7 @@ export function StepOutput({ step }: { step: RunStep }) {
     case "style_editor": {
       const edited = output as Partial<Edited>;
       return (
-        <ul className="list-disc space-y-1 pl-5 text-sm">
+        <ul className="list-disc space-y-1 pl-5 marker:text-muted text-sm">
           {edited.changes?.map((change, index) => (
             <li key={index}>{change}</li>
           ))}

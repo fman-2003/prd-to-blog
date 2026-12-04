@@ -120,9 +120,100 @@ async function main() {
       after?.status === "failed",
       after?.status,
     );
+
+    await checkAgentSettings(a, b);
   } finally {
     await deleteUsers(userIds);
   }
+}
+
+type TestUser = Awaited<ReturnType<typeof signedInUser>>;
+
+// agent_settings: users save and read only their own model/effort choices.
+async function checkAgentSettings(a: TestUser, b: TestUser) {
+  const save = (
+    user: TestUser,
+    row: { user_id: string; agent: string; model: string; effort: string },
+  ) =>
+    user.db
+      .from("agent_settings")
+      .upsert(row, { onConflict: "user_id,agent" })
+      .select("model");
+
+  const first = await save(a, {
+    user_id: a.id,
+    agent: "writer",
+    model: "opus",
+    effort: "medium",
+  });
+  check("user can save an agent setting", !first.error, first.error?.message);
+
+  const again = await save(a, {
+    user_id: a.id,
+    agent: "writer",
+    model: "sonnet",
+    effort: "high",
+  });
+  check(
+    "saving again updates the same row",
+    again.data?.[0]?.model === "sonnet",
+    again.error?.message ?? again.data?.[0]?.model,
+  );
+
+  const styleEditor = await save(a, {
+    user_id: a.id,
+    agent: "style_editor",
+    model: "opus",
+    effort: "high",
+  });
+  check(
+    "user cannot save a setting for the style editor",
+    Boolean(styleEditor.error),
+    styleEditor.error?.code,
+  );
+
+  const badModel = await save(a, {
+    user_id: a.id,
+    agent: "researcher",
+    model: "claude-opus-5-5",
+    effort: "high",
+  });
+  check(
+    "user cannot save an unknown model",
+    Boolean(badModel.error),
+    badModel.error?.code,
+  );
+
+  const forOther = await save(b, {
+    user_id: a.id,
+    agent: "writer",
+    model: "opus",
+    effort: "medium",
+  });
+  check(
+    "user cannot write another user's settings",
+    Boolean(forOther.error),
+    forOther.error?.code,
+  );
+
+  const bRead = await b.db.from("agent_settings").select("agent");
+  check(
+    "user B sees none of A's settings",
+    !bRead.error && bRead.data?.length === 0,
+    `${bRead.data?.length} rows`,
+  );
+
+  const { data: stored } = await admin
+    .from("agent_settings")
+    .select("model")
+    .eq("user_id", a.id)
+    .eq("agent", "writer")
+    .single();
+  check(
+    "A's setting is unchanged after B's attempt",
+    stored?.model === "sonnet",
+    stored?.model,
+  );
 }
 
 runChecks(main);

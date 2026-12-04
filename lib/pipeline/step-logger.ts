@@ -1,7 +1,12 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { RejectedOutputError, type AgentResult } from "@/lib/ai/client";
+import {
+  RejectedOutputError,
+  type AgentResult,
+  type LiveSink,
+} from "@/lib/ai/client";
 import type { AgentName } from "@/lib/runs";
+import { LiveText } from "./live-text";
 
 export type PipelineContext = {
   db: SupabaseClient; // secret-key client: the pipeline writes rows users can't
@@ -11,12 +16,13 @@ export type PipelineContext = {
 
 // Runs one agent step and records it in run_steps: input, output, tokens, time,
 // or the error. Every node is wrapped in this, so the history is never skipped.
+// While the step runs, what the agent generates is saved to live_text.
 export async function withStepLogging<T>(
   ctx: PipelineContext,
   agent: AgentName,
   attempt: number,
   input: Record<string, unknown>,
-  step: () => Promise<AgentResult<T>>,
+  step: (live: LiveSink) => Promise<AgentResult<T>>,
 ): Promise<AgentResult<T>> {
   const startedAt = Date.now();
 
@@ -38,6 +44,14 @@ export async function withStepLogging<T>(
   if (error)
     throw new Error(`Could not log the ${agent} step: ${error.message}`);
 
+  const live = new LiveText(async (text) => {
+    const { error } = await ctx.db
+      .from("run_steps")
+      .update({ live_text: text })
+      .eq("id", row.id);
+    if (error) throw new Error(error.message);
+  });
+
   const finish = (fields: Record<string, unknown>) =>
     ctx.db
       .from("run_steps")
@@ -49,7 +63,10 @@ export async function withStepLogging<T>(
       .eq("id", row.id);
 
   try {
-    const result = await step();
+    const result = await step(live);
+    // The last live text is saved before the status changes, so the page
+    // never shows a finished step with half its text.
+    await live.close();
     await finish({
       status: "completed",
       output: result.data,
@@ -59,6 +76,7 @@ export async function withStepLogging<T>(
     });
     return result;
   } catch (error) {
+    await live.close();
     const message = error instanceof Error ? error.message : String(error);
     const spent = error instanceof RejectedOutputError ? error : null;
     await finish({

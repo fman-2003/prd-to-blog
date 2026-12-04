@@ -1,6 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import type { BetaMessageStream } from "@anthropic-ai/sdk/lib/BetaMessageStream";
 import type { z } from "zod";
 import type { Model } from "./models";
 
@@ -16,6 +17,19 @@ const BASE_PARAMS: Pick<
   // If Claude declines, the API retries on a suitable fallback model in the same call.
   betas: ["server-side-fallback-2026-07-01"],
   fallbacks: "default",
+};
+
+// Both models think on every call already (adaptive thinking is their
+// default). "summarized" only makes the API send a readable summary of that
+// thinking instead of empty text, so the live view has something to show.
+// It does not change how much the model thinks or what it costs.
+const THINKING = { type: "adaptive", display: "summarized" } as const;
+
+// Receives what Claude generates while it works, for the live view.
+export type LiveSink = {
+  thinking(text: string): void;
+  output(text: string): void;
+  note(line: string): void;
 };
 
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
@@ -102,23 +116,48 @@ type BaseOptions = {
   system: string;
   content: ContentBlock[];
   effort: Effort;
+  live?: LiveSink; // optional: scripts call agents without a live view
 };
 
-// One Claude call that must return JSON matching `schema`.
+// Passes text to the live view as it streams in. The SDK's stream emits
+// "thinking" and "text" events with each new piece, and "contentBlock" when
+// a block is complete (a web search, with its query).
+function watch(stream: BetaMessageStream<unknown>, live?: LiveSink) {
+  if (!live) return;
+  stream.on("thinking", (delta) => live.thinking(delta));
+  stream.on("text", (delta) => live.output(delta));
+  stream.on("contentBlock", (block) => {
+    if (block.type !== "server_tool_use") return;
+    const input = (block.input ?? {}) as { query?: unknown; url?: unknown };
+    if (block.name === "web_search") {
+      live.note(`Searching the web: ${String(input.query ?? "")}`);
+    } else if (block.name === "web_fetch") {
+      live.note(`Reading ${String(input.url ?? "")}`);
+    }
+  });
+}
+
+// One Claude call that must return JSON matching `schema`. It streams, so the
+// live view can show the thinking and the JSON as they are written;
+// finalMessage() waits for the end and gives the parsed result.
 export async function callStructured<S extends z.ZodType>({
   model,
   system,
   content,
   schema,
   effort,
+  live,
 }: BaseOptions & { schema: S }): Promise<AgentResult<z.infer<S>>> {
-  const response = await client.beta.messages.parse({
+  const stream = client.beta.messages.stream({
     ...BASE_PARAMS,
     model,
     system,
     messages: [{ role: "user", content }],
+    thinking: THINKING,
     output_config: { effort, format: betaZodOutputFormat(schema) },
   });
+  watch(stream, live);
+  const response = await stream.finalMessage();
 
   assertFinished(response);
   if (response.parsed_output == null) {
@@ -136,12 +175,14 @@ export async function callWithWebSearch({
   effort,
   maxSearches,
   maxFetches,
+  live,
 }: BaseOptions & { maxSearches: number; maxFetches: number }): Promise<AgentResult<Message[]>> {
   const runner = client.beta.messages.toolRunner({
     ...BASE_PARAMS,
     model,
     system,
     messages: [{ role: "user", content }],
+    thinking: THINKING,
     output_config: { effort },
     tools: [
       { type: "web_search_20260209", name: "web_search", max_uses: maxSearches },
@@ -149,11 +190,14 @@ export async function callWithWebSearch({
     ],
     thread: false, // send the full history each turn; simpler and the same price
     max_iterations: 5, // each pause_turn resume counts as one
+    stream: true, // each turn is a stream, so the live view sees it as it happens
   });
 
   const messages: Message[] = [];
   let usage = ZERO_USAGE;
-  for await (const message of runner) {
+  for await (const stream of runner) {
+    watch(stream, live);
+    const message = await stream.finalMessage();
     messages.push(message);
     usage = addUsage(usage, usageOf(message));
   }
