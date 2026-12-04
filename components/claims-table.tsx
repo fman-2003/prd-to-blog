@@ -1,6 +1,7 @@
 import type { FactCheck, Source } from "@/lib/ai/schemas";
 import { countVerdicts, orderClaims } from "@/lib/claims";
-import { VerdictBadge } from "./status-badge";
+import { Badge, VerdictBadge } from "./status-badge";
+import { cardClass } from "./ui";
 
 // Every claim from the last fact check, problems first.
 export function ClaimsTable({
@@ -17,28 +18,35 @@ export function ClaimsTable({
   const claims = orderClaims(factCheck.claims);
 
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-zinc-500">
-        {factCheck.passed ? "Passed" : "Not passed"} on attempt {attempt}:{" "}
-        {counts.supported} supported, {counts.unsupported} unsupported,{" "}
-        {counts.contradicted} contradicted.
-      </p>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <Badge tone={factCheck.passed ? "success" : "warning"}>
+          {factCheck.passed ? "Passed" : "Not passed"}
+        </Badge>
+        <span className="text-muted">on attempt {attempt}</span>
+        <span aria-hidden="true" className="text-line-strong">
+          |
+        </span>
+        <Badge tone="success">{counts.supported} supported</Badge>
+        <Badge tone="warning">{counts.unsupported} unsupported</Badge>
+        <Badge tone="danger">{counts.contradicted} contradicted</Badge>
+      </div>
 
-      <div className="overflow-x-auto rounded-md border border-zinc-200 dark:border-zinc-800">
-        <table className="w-full text-left text-sm">
+      <div className={`${cardClass} overflow-x-auto`}>
+        <table className="w-full min-w-[640px] text-left text-sm">
           <caption className="sr-only">
             Claims found in the draft and whether the PRD or research supports
             them
           </caption>
-          <thead className="bg-zinc-50 text-xs uppercase text-zinc-500 dark:bg-zinc-900">
+          <thead className="border-b border-line text-xs tracking-wider text-muted uppercase">
             <tr>
-              <th scope="col" className="px-3 py-2">Verdict</th>
-              <th scope="col" className="px-3 py-2">Claim</th>
-              <th scope="col" className="px-3 py-2">Evidence</th>
-              <th scope="col" className="px-3 py-2">Source</th>
+              <th scope="col" className="px-4 py-3 font-medium">Verdict</th>
+              <th scope="col" className="px-4 py-3 font-medium">Claim</th>
+              <th scope="col" className="px-4 py-3 font-medium">Evidence</th>
+              <th scope="col" className="px-4 py-3 font-medium">Source</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          <tbody className="divide-y divide-line">
             {claims.map((claim, index) => {
               const source = claim.sourceId
                 ? sourcesById.get(claim.sourceId)
@@ -47,30 +55,28 @@ export function ClaimsTable({
               return (
                 <tr
                   key={index}
-                  className={
-                    flagged ? "bg-amber-50/60 dark:bg-amber-950/30" : undefined
-                  }
+                  className={flagged ? "bg-amber-400/[0.04]" : undefined}
                 >
-                  <td className="px-3 py-2 align-top">
+                  <td className="px-4 py-3 align-top">
                     <VerdictBadge verdict={claim.verdict} />
                   </td>
-                  <td className="px-3 py-2 align-top">{claim.claim}</td>
-                  <td className="px-3 py-2 align-top text-zinc-600 dark:text-zinc-400">
+                  <td className="px-4 py-3 align-top">{claim.claim}</td>
+                  <td className="px-4 py-3 align-top text-muted">
                     {claim.evidence}
                   </td>
-                  <td className="px-3 py-2 align-top whitespace-nowrap">
+                  <td className="px-4 py-3 align-top whitespace-nowrap">
                     {source ? (
                       <a
                         href={source.url}
                         target="_blank"
                         rel="noopener noreferrer nofollow"
                         title={source.title}
-                        className="underline"
+                        className="text-accent-bright underline-offset-2 hover:underline"
                       >
                         [{source.id}]
                       </a>
                     ) : (
-                      <span className="text-zinc-500">
+                      <span className="text-muted">
                         {claim.sourceId ? `[${claim.sourceId}]?` : "PRD"}
                       </span>
                     )}

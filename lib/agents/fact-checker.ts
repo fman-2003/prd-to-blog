@@ -1,4 +1,5 @@
 import "server-only";
+import type { AgentSetting } from "@/lib/agent-settings";
 import { MODELS } from "@/lib/ai/models";
 import {
   callStructured,
@@ -6,6 +7,7 @@ import {
   textBlock,
   untrusted,
   type AgentResult,
+  type LiveSink,
 } from "@/lib/ai/client";
 import { FACT_CHECKER_SYSTEM } from "@/lib/ai/prompts";
 import {
@@ -21,6 +23,8 @@ export async function runFactChecker(
   prdText: string,
   research: Research,
   draft: Draft,
+  setting: AgentSetting,
+  live?: LiveSink,
 ): Promise<AgentResult<FactCheck>> {
   const review = await callStructured({
     system: FACT_CHECKER_SYSTEM,
@@ -31,8 +35,9 @@ export async function runFactChecker(
       textBlock("Fact-check this draft."),
     ],
     schema: ClaimReviewSchema,
-    model: MODELS.strong,
-    effort: "high",
+    model: MODELS[setting.model],
+    effort: setting.effort,
+    live,
   });
 
   return { ...review, data: judge(review.data, research, draft) };

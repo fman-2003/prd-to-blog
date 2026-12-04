@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { CopyIcon, DownloadIcon } from "./icons";
+import { secondaryButtonClass } from "./ui";
 
 // "Copy markdown" and "Download .md" buttons. Everything happens in the browser.
 export function ArticleActions({
@@ -10,12 +12,17 @@ export function ArticleActions({
   title: string;
   markdown: string;
 }) {
-  const [copied, setCopied] = useState(false);
+  const [notice, setNotice] = useState("");
 
   async function copy() {
-    await navigator.clipboard.writeText(markdown);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(markdown);
+      setNotice("Copied");
+    } catch {
+      // For example when the page isn't focused or the browser blocks it.
+      setNotice("Copy failed. Use Download instead.");
+    }
+    setTimeout(() => setNotice(""), 2500);
   }
 
   function download() {
@@ -35,17 +42,20 @@ export function ArticleActions({
     URL.revokeObjectURL(url);
   }
 
-  const buttonClass =
-    "rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800";
-
   return (
-    <div className="flex gap-2">
-      <button type="button" onClick={copy} className={buttonClass}>
-        {copied ? "Copied" : "Copy markdown"}
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" onClick={copy} className={secondaryButtonClass}>
+        <CopyIcon className="size-4" />
+        Copy markdown
       </button>
-      <button type="button" onClick={download} className={buttonClass}>
+      <button type="button" onClick={download} className={secondaryButtonClass}>
+        <DownloadIcon className="size-4" />
         Download .md
       </button>
+      {/* aria-live: screen readers read the notice out when it appears. */}
+      <span aria-live="polite" className="text-sm text-muted">
+        {notice}
+      </span>
     </div>
   );
 }

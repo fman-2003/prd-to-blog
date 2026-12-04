@@ -1,4 +1,5 @@
 import "server-only";
+import type { AgentSetting } from "@/lib/agent-settings";
 import { MODELS } from "@/lib/ai/models";
 import {
   callStructured,
@@ -6,6 +7,7 @@ import {
   textBlock,
   untrusted,
   type ContentBlock,
+  type LiveSink,
 } from "@/lib/ai/client";
 import { WRITER_SYSTEM } from "@/lib/ai/prompts";
 import { DraftSchema, type Draft, type Research } from "@/lib/ai/schemas";
@@ -18,7 +20,11 @@ export type WriterInput = {
   feedback?: string;
 };
 
-export async function runWriter(input: WriterInput) {
+export async function runWriter(
+  input: WriterInput,
+  setting: AgentSetting,
+  live?: LiveSink,
+) {
   // The PRD goes first so the cached prefix is the same on every retry.
   const content: ContentBlock[] = [prdBlock(input.prdText)];
 
@@ -50,9 +56,8 @@ export async function runWriter(input: WriterInput) {
     system: WRITER_SYSTEM,
     content,
     schema: DraftSchema,
-    model: MODELS.fast,
-    // high: on medium the first draft needed 2 revisions in testing; each
-    // revision costs another Opus fact-check, so fewer revisions is cheaper.
-    effort: "high",
+    model: MODELS[setting.model],
+    effort: setting.effort,
+    live,
   });
 }

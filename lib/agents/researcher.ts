@@ -1,4 +1,5 @@
 import "server-only";
+import type { AgentSetting } from "@/lib/agent-settings";
 import { MODELS } from "@/lib/ai/models";
 import {
   addUsage,
@@ -8,6 +9,7 @@ import {
   textBlock,
   untrusted,
   type AgentResult,
+  type LiveSink,
 } from "@/lib/ai/client";
 import { RESEARCH_STRUCTURE_SYSTEM, RESEARCHER_SYSTEM } from "@/lib/ai/prompts";
 import { ResearchFindingsSchema, type Research } from "@/lib/ai/schemas";
@@ -18,6 +20,8 @@ import { extractResearchNotes } from "./sources";
 // 2. turn the notes into the Research shape.
 export async function runResearcher(
   prdText: string,
+  setting: AgentSetting,
+  live?: LiveSink,
 ): Promise<AgentResult<Research>> {
   const search = await callWithWebSearch({
     system: RESEARCHER_SYSTEM,
@@ -25,12 +29,12 @@ export async function runResearcher(
       prdBlock(prdText),
       textBlock("Research the context for this PRD and write your notes."),
     ],
-    model: MODELS.fast,
-    // high: on medium it still cited many low-quality blogs in testing.
-    effort: "high",
+    model: MODELS[setting.model],
+    effort: setting.effort,
     // Search results are most of the cost (they are fed back to Claude).
     maxSearches: 3,
     maxFetches: 2,
+    live,
   });
 
   const { notes, sources } = extractResearchNotes(search.data);
@@ -47,8 +51,10 @@ export async function runResearcher(
       textBlock("Turn these notes into structured research."),
     ],
     schema: ResearchFindingsSchema,
-    model: MODELS.fast,
+    model: MODELS[setting.model],
+    // Only reformats the notes, so low effort whatever the user picked.
     effort: "low",
+    live,
   });
 
   // Drop any source id the model made up.

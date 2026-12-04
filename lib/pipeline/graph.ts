@@ -1,5 +1,6 @@
 import "server-only";
 import { END, START, StateGraph } from "@langchain/langgraph";
+import type { AgentSettings } from "@/lib/agent-settings";
 import { runFactChecker } from "@/lib/agents/fact-checker";
 import { runResearcher } from "@/lib/agents/researcher";
 import { runStyleEditor } from "@/lib/agents/style-editor";
@@ -22,10 +23,11 @@ function need<T>(value: T | undefined, name: string): T {
 
 // START -> researcher -> writer -> fact_checker --(fail, revisions left)--> writer
 //                                              \--(pass or out of tries)--> style_editor -> END
-export function buildGraph(ctx: PipelineContext) {
+// `settings` holds the model and effort the user picked for each agent.
+export function buildGraph(ctx: PipelineContext, settings: AgentSettings) {
   const researcher = async (state: PipelineStateValue) => {
-    const { data } = await withStepLogging(ctx, "researcher", 1, {}, () =>
-      runResearcher(state.prdText),
+    const { data } = await withStepLogging(ctx, "researcher", 1, {}, (live) =>
+      runResearcher(state.prdText, settings.researcher, live),
     );
     return { research: data };
   };
@@ -41,15 +43,19 @@ export function buildGraph(ctx: PipelineContext) {
       "writer",
       revisionCount + 1,
       { revision: isRevision, sources: research.sources.length },
-      () =>
-        runWriter({
-          prdText: state.prdText,
-          research,
-          ...(isRevision && {
-            previousDraft: state.draft,
-            feedback: revisionFeedback(need(state.factCheck, "factCheck")),
-          }),
-        }),
+      (live) =>
+        runWriter(
+          {
+            prdText: state.prdText,
+            research,
+            ...(isRevision && {
+              previousDraft: state.draft,
+              feedback: revisionFeedback(need(state.factCheck, "factCheck")),
+            }),
+          },
+          settings.writer,
+          live,
+        ),
     );
     return { draft: data, revisionCount };
   };
@@ -60,11 +66,13 @@ export function buildGraph(ctx: PipelineContext) {
       "fact_checker",
       state.revisionCount + 1,
       {},
-      () =>
+      (live) =>
         runFactChecker(
           state.prdText,
           need(state.research, "research"),
           need(state.draft, "draft"),
+          settings.fact_checker,
+          live,
         ),
     );
     return { factCheck: data };
@@ -73,8 +81,8 @@ export function buildGraph(ctx: PipelineContext) {
   const styleEditor = async (state: PipelineStateValue) => {
     const draft = need(state.draft, "draft");
     try {
-      const { data } = await withStepLogging(ctx, "style_editor", 1, {}, () =>
-        runStyleEditor(draft),
+      const { data } = await withStepLogging(ctx, "style_editor", 1, {}, (live) =>
+        runStyleEditor(draft, live),
       );
       const edited: Draft = {
         title: data.title,

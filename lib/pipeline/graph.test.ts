@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AgentSettings } from "@/lib/agent-settings";
 import type { Draft, FactCheck, Research } from "@/lib/ai/schemas";
 import { buildGraph } from "./graph";
 import { MAX_REVISIONS } from "./state";
@@ -37,6 +38,12 @@ const check = (passed: boolean): FactCheck => ({
 });
 
 const ctx = {} as PipelineContext;
+// Each agent gets a different setting, so a mix-up shows in the test.
+const settings: AgentSettings = {
+  researcher: { model: "sonnet", effort: "medium" },
+  writer: { model: "opus", effort: "high" },
+  fact_checker: { model: "sonnet", effort: "high" },
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -53,11 +60,21 @@ describe("pipeline graph", () => {
   it("runs each agent once when the first draft passes", async () => {
     agents.runFactChecker.mockResolvedValue(result(check(true)));
 
-    const state = await buildGraph(ctx).invoke({ prdText: "PRD" });
+    const state = await buildGraph(ctx, settings).invoke({ prdText: "PRD" });
 
     expect(logged).toEqual(["researcher#1", "writer#1", "fact_checker#1", "style_editor#1"]);
     expect(state.revisionCount).toBe(0);
     expect(state.finalDraft?.title).toBe("Draft 1 (edited)");
+  });
+
+  it("gives each agent its own model and effort", async () => {
+    agents.runFactChecker.mockResolvedValue(result(check(true)));
+
+    await buildGraph(ctx, settings).invoke({ prdText: "PRD" });
+
+    expect(agents.runResearcher.mock.calls[0][1]).toEqual(settings.researcher);
+    expect(agents.runWriter.mock.calls[0][1]).toEqual(settings.writer);
+    expect(agents.runFactChecker.mock.calls[0][3]).toEqual(settings.fact_checker);
   });
 
   it("sends a failing draft back to the writer with the feedback", async () => {
@@ -65,7 +82,7 @@ describe("pipeline graph", () => {
       .mockResolvedValueOnce(result(check(false)))
       .mockResolvedValueOnce(result(check(true)));
 
-    const state = await buildGraph(ctx).invoke({ prdText: "PRD" });
+    const state = await buildGraph(ctx, settings).invoke({ prdText: "PRD" });
 
     expect(logged).toEqual([
       "researcher#1",
@@ -86,7 +103,7 @@ describe("pipeline graph", () => {
   it("stops after the maximum revisions and keeps the problems", async () => {
     agents.runFactChecker.mockResolvedValue(result(check(false)));
 
-    const state = await buildGraph(ctx).invoke({ prdText: "PRD" });
+    const state = await buildGraph(ctx, settings).invoke({ prdText: "PRD" });
 
     expect(agents.runWriter).toHaveBeenCalledTimes(MAX_REVISIONS + 1);
     expect(state.revisionCount).toBe(MAX_REVISIONS);
@@ -98,7 +115,7 @@ describe("pipeline graph", () => {
     agents.runFactChecker.mockResolvedValue(result(check(true)));
     agents.runStyleEditor.mockRejectedValue(new Error("markers changed"));
 
-    const state = await buildGraph(ctx).invoke({ prdText: "PRD" });
+    const state = await buildGraph(ctx, settings).invoke({ prdText: "PRD" });
 
     expect(state.finalDraft).toEqual(draft(1));
   });

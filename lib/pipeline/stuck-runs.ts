@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { STUCK_AFTER_MINUTES } from "@/lib/runs";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -6,7 +7,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 // example because the server restarted or hit its time limit mid-run.
 // Every step updates the run, so updated_at shows the last progress.
 // Uses the secret key (users can't update runs), always scoped to one user.
-export async function failStuckRuns(userId: string): Promise<void> {
+// cache(): the layout and the page both call this while rendering one
+// request; it runs once and the second call reuses the result. Outside a
+// render (a Server Action, a script) it simply runs.
+export const failStuckRuns = cache(async function failStuckRuns(
+  userId: string,
+): Promise<void> {
   const db = createAdminClient();
   const cutoff = new Date(
     Date.now() - STUCK_AFTER_MINUTES * 60_000,
@@ -38,4 +44,4 @@ export async function failStuckRuns(userId: string): Promise<void> {
       stuck.map((run) => run.id),
     )
     .eq("status", "running");
-}
+});

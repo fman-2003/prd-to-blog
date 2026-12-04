@@ -20,6 +20,7 @@ const step = (
   attempt,
   status,
   output,
+  live_text: "",
   duration_ms: 1,
   input_tokens: 0,
   output_tokens: 0,
