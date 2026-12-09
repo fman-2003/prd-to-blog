@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { argsOf, fakeSupabase } from "@/test/fake-supabase";
 import {
   DEFAULT_AGENT_SETTINGS,
+  loadAgentSettings,
   mergeSettings,
   parseSettingsForm,
   SETTING_FIELDS,
@@ -35,6 +37,28 @@ describe("mergeSettings", () => {
       model: "sonnet",
       effort: "high",
     });
+  });
+});
+
+describe("loadAgentSettings", () => {
+  it("reads this user's rows over the defaults", async () => {
+    const { db, calls } = fakeSupabase(() => ({
+      data: [{ agent: "writer", model: "opus", effort: "medium" }],
+    }));
+
+    const settings = await loadAgentSettings(db, "user-1");
+
+    expect(settings.writer).toEqual({ model: "opus", effort: "medium" });
+    expect(settings.fact_checker).toEqual(DEFAULT_AGENT_SETTINGS.fact_checker);
+    expect(calls[0].table).toBe("agent_settings");
+    expect(argsOf(calls[0], "eq")).toEqual(["user_id", "user-1"]);
+  });
+
+  it("throws on a database error instead of quietly using the defaults", async () => {
+    const { db } = fakeSupabase(() => ({ error: { message: "denied" } }));
+    await expect(loadAgentSettings(db, "user-1")).rejects.toThrow(
+      "Could not load agent settings: denied",
+    );
   });
 });
 
