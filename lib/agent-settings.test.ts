@@ -5,8 +5,11 @@ import {
   loadAgentSettings,
   mergeSettings,
   parseSettingsForm,
-  SETTING_FIELDS,
+  STYLE_EDITOR_SETTING,
+  toFormSetting,
+  toFormSettings,
 } from "./agent-settings";
+import { SETTING_FIELDS } from "./settings-form";
 
 describe("mergeSettings", () => {
   it("uses the defaults when nothing is saved", () => {
@@ -62,13 +65,40 @@ describe("loadAgentSettings", () => {
   });
 });
 
+describe("toFormSettings", () => {
+  it("shows good or better instead of the model", () => {
+    expect(toFormSettings(DEFAULT_AGENT_SETTINGS)).toEqual({
+      researcher: { model: "good", effort: "high" },
+      writer: { model: "good", effort: "high" },
+      fact_checker: { model: "better", effort: "high" },
+    });
+    expect(toFormSetting(STYLE_EDITOR_SETTING)).toEqual({
+      model: "good",
+      effort: "low",
+    });
+  });
+
+  it("goes back to the same settings when the form is sent", () => {
+    const form = toFormSettings(DEFAULT_AGENT_SETTINGS);
+    const parsed = parseSettingsForm({
+      "researcher.model": form.researcher.model,
+      "researcher.effort": form.researcher.effort,
+      "writer.model": form.writer.model,
+      "writer.effort": form.writer.effort,
+      "fact_checker.model": form.fact_checker.model,
+      "fact_checker.effort": form.fact_checker.effort,
+    });
+    expect(parsed.success && parsed.data).toEqual(DEFAULT_AGENT_SETTINGS);
+  });
+});
+
 describe("parseSettingsForm", () => {
   const filled = {
-    "researcher.model": "opus",
+    "researcher.model": "better",
     "researcher.effort": "medium",
-    "writer.model": "sonnet",
+    "writer.model": "good",
     "writer.effort": "high",
-    "fact_checker.model": "opus",
+    "fact_checker.model": "better",
     "fact_checker.effort": "high",
   };
 
@@ -76,12 +106,22 @@ describe("parseSettingsForm", () => {
     expect([...SETTING_FIELDS].sort()).toEqual(Object.keys(filled).sort());
   });
 
-  it("reads a complete form", () => {
+  it("reads a complete form, turning good and better into models", () => {
     const parsed = parseSettingsForm(filled);
     expect(parsed.success && parsed.data.researcher).toEqual({
       model: "opus",
       effort: "medium",
     });
+    expect(parsed.success && parsed.data.writer.model).toBe("sonnet");
+  });
+
+  it("rejects the real model names, which the form never sends", () => {
+    expect(
+      parseSettingsForm({ ...filled, "writer.model": "opus" }).success,
+    ).toBe(false);
+    expect(
+      parseSettingsForm({ ...filled, "writer.model": "constructor" }).success,
+    ).toBe(false);
   });
 
   it("rejects a missing choice", () => {

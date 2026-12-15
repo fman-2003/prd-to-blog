@@ -19,11 +19,11 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 const filled = {
-  "researcher.model": "opus",
+  "researcher.model": "better",
   "researcher.effort": "medium",
-  "writer.model": "sonnet",
+  "writer.model": "good",
   "writer.effort": "high",
-  "fact_checker.model": "opus",
+  "fact_checker.model": "better",
   "fact_checker.effort": "high",
 };
 
@@ -62,7 +62,7 @@ describe("saveAgentSettings", () => {
   it("rejects a value that is not on the list, without saving", async () => {
     const result = await saveAgentSettings({}, form({ ...filled, "writer.effort": "max" }));
 
-    expect(result.error).toBe("Pick a model and an effort for every agent.");
+    expect(result.error).toBe("Pick a quality and an effort for every agent.");
     expect(result.values?.["writer.effort"]).toBe("max");
     expect(mocks.calls).toEqual([]);
   });

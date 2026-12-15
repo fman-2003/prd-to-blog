@@ -1,8 +1,9 @@
 // Which Claude model each choice means, and what it costs.
 // Shared by the server, the browser and scripts: no server-only imports here.
 
-// Users pick "opus" or "sonnet" per agent (lib/agent-settings.ts). To move to
-// a newer model, change the id here; saved choices keep working.
+// Users pick "opus" or "sonnet" per agent (lib/agent-settings.ts); the page
+// shows them as "Better" and "Good". To move to a newer model, change the id
+// here; saved choices keep working.
 export const MODELS = {
   // The strongest model.
   opus: "claude-opus-5-5",

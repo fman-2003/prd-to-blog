@@ -2,22 +2,30 @@
 
 import { useActionState, type ReactNode } from "react";
 import { saveAgentSettings } from "@/app/actions/agent-settings";
+import { initialFormState } from "@/lib/forms";
+import { AGENT_LABELS, AGENT_ROLES, type AgentName } from "@/lib/runs";
+// Only lib/settings-form here, never lib/agent-settings: this file runs in
+// the browser, and that one names the real models.
 import {
   CONFIGURABLE_AGENTS,
   EFFORT_CHOICES,
   EFFORT_LABELS,
   fieldName,
-  MODEL_CHOICES,
-  MODEL_LABELS,
-  STYLE_EDITOR_SETTING,
-  type AgentSettings,
-} from "@/lib/agent-settings";
-import { initialFormState } from "@/lib/forms";
-import { AGENT_LABELS, AGENT_ROLES, type AgentName } from "@/lib/runs";
+  QUALITY_CHOICES,
+  QUALITY_LABELS,
+  type FormSetting,
+  type FormSettings,
+} from "@/lib/settings-form";
 import { AgentIcon } from "./icons";
 import { buttonClass, cardClass, FormMessage } from "./ui";
 
-export function AgentSettingsForm({ settings }: { settings: AgentSettings }) {
+export function AgentSettingsForm({
+  settings,
+  styleEditor,
+}: {
+  settings: FormSettings;
+  styleEditor: FormSetting;
+}) {
   const [state, formAction, pending] = useActionState(
     saveAgentSettings,
     initialFormState,
@@ -36,10 +44,10 @@ export function AgentSettingsForm({ settings }: { settings: AgentSettings }) {
         return (
           <AgentRow key={agent} agent={agent}>
             <Toggle
-              legend="Model"
+              legend="Quality"
               name={modelField}
-              choices={MODEL_CHOICES}
-              labels={MODEL_LABELS}
+              choices={QUALITY_CHOICES}
+              labels={QUALITY_LABELS}
               value={picked(modelField, settings[agent].model)}
             />
             <Toggle
@@ -55,8 +63,8 @@ export function AgentSettingsForm({ settings }: { settings: AgentSettings }) {
 
       <AgentRow agent="style_editor">
         <p className="text-sm text-muted">
-          Fixed: {MODEL_LABELS[STYLE_EDITOR_SETTING.model]},{" "}
-          {STYLE_EDITOR_SETTING.effort} effort
+          Fixed: {QUALITY_LABELS[styleEditor.model]}, {styleEditor.effort}{" "}
+          effort
         </p>
       </AgentRow>
 

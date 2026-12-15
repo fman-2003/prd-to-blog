@@ -1,13 +1,10 @@
 "use server";
 
 import { refresh } from "next/cache";
-import {
-  CONFIGURABLE_AGENTS,
-  parseSettingsForm,
-  SETTING_FIELDS,
-} from "@/lib/agent-settings";
+import { parseSettingsForm } from "@/lib/agent-settings";
 import { requireUser } from "@/lib/auth";
 import { readFields, type FormState } from "@/lib/forms";
+import { CONFIGURABLE_AGENTS, SETTING_FIELDS } from "@/lib/settings-form";
 import { createClient } from "@/lib/supabase/server";
 
 export async function saveAgentSettings(
@@ -20,7 +17,7 @@ export async function saveAgentSettings(
   const values = readFields(formData, SETTING_FIELDS);
   const parsed = parseSettingsForm(values);
   if (!parsed.success) {
-    return { error: "Pick a model and an effort for every agent.", values };
+    return { error: "Pick a quality and an effort for every agent.", values };
   }
 
   // Runs as the user, so RLS only lets them write their own rows. Upsert:

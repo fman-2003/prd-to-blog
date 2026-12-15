@@ -1,39 +1,43 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { ModelChoice } from "@/lib/ai/models";
+import {
+  CONFIGURABLE_AGENTS,
+  EFFORT_CHOICES,
+  fieldName,
+  type ConfigurableAgent,
+  type FormSetting,
+  type FormSettings,
+  type Quality,
+} from "@/lib/settings-form";
 
 // Which model and effort each agent uses. Users pick these on the Agents page.
-// Shared by the browser and the server: no server-only imports here.
+// Server only in practice: the browser must not load this file, because it
+// names the real models. The form uses lib/settings-form.ts instead.
 
 export const MODEL_CHOICES = ["opus", "sonnet"] as const satisfies readonly ModelChoice[];
-export const EFFORT_CHOICES = ["medium", "high"] as const;
 
-export const MODEL_LABELS: Record<ModelChoice, string> = {
-  opus: "Opus",
-  sonnet: "Sonnet",
-};
-export const EFFORT_LABELS: Record<(typeof EFFORT_CHOICES)[number], string> = {
-  medium: "Medium",
-  high: "High",
-};
+// What users see in place of each model.
+const MODEL_QUALITY = {
+  opus: "better",
+  sonnet: "good",
+} as const satisfies Record<ModelChoice, Quality>;
 
 export const AgentSettingSchema = z.object({
   model: z.enum(MODEL_CHOICES),
   effort: z.enum(EFFORT_CHOICES),
 });
 
-// The agents a user can change. The style editor is not one of them.
+// One entry per agent in CONFIGURABLE_AGENTS ("satisfies" fails the build if
+// one is missing or extra).
 export const AgentSettingsSchema = z.object({
   researcher: AgentSettingSchema,
   writer: AgentSettingSchema,
   fact_checker: AgentSettingSchema,
-});
+} satisfies Record<ConfigurableAgent, typeof AgentSettingSchema>);
 
 export type AgentSetting = z.infer<typeof AgentSettingSchema>;
 export type AgentSettings = z.infer<typeof AgentSettingsSchema>;
-export type ConfigurableAgent = keyof AgentSettings;
-
-export const CONFIGURABLE_AGENTS = AgentSettingsSchema.keyof().options;
 
 // Used until a user saves their own choice.
 // - Researcher and writer on Sonnet at high effort: on medium the researcher
@@ -48,18 +52,27 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
 // The style editor only tightens wording, so the cheapest setting is enough.
 export const STYLE_EDITOR_SETTING = { model: "sonnet", effort: "low" } as const;
 
-// Form field name for one choice, e.g. "writer.effort".
-export function fieldName(
-  agent: ConfigurableAgent,
-  key: keyof AgentSetting,
-): string {
-  return `${agent}.${key}`;
+// A setting as the form shows it: "good" or "better" instead of the model.
+export function toFormSetting(setting: {
+  model: ModelChoice;
+  effort: string;
+}): FormSetting {
+  return { model: MODEL_QUALITY[setting.model], effort: setting.effort };
 }
 
-export const SETTING_FIELDS = CONFIGURABLE_AGENTS.flatMap((agent) => [
-  fieldName(agent, "model"),
-  fieldName(agent, "effort"),
-]);
+export function toFormSettings(settings: AgentSettings): FormSettings {
+  return {
+    researcher: toFormSetting(settings.researcher),
+    writer: toFormSetting(settings.writer),
+    fact_checker: toFormSetting(settings.fact_checker),
+  };
+}
+
+// The model a form value stands for. Anything else (including a real model
+// name sent by hand) gives undefined, which the schema then rejects.
+function modelFor(quality: string | undefined): ModelChoice | undefined {
+  return MODEL_CHOICES.find((model) => MODEL_QUALITY[model] === quality);
+}
 
 // Turns the form fields back into settings. Fails if any choice is missing
 // or not one of the allowed values.
@@ -69,7 +82,7 @@ export function parseSettingsForm(fields: Record<string, string>) {
       CONFIGURABLE_AGENTS.map((agent) => [
         agent,
         {
-          model: fields[fieldName(agent, "model")],
+          model: modelFor(fields[fieldName(agent, "model")]),
           effort: fields[fieldName(agent, "effort")],
         },
       ]),

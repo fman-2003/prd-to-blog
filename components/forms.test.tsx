@@ -2,7 +2,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_AGENT_SETTINGS } from "@/lib/agent-settings";
+import { DEFAULT_AGENT_SETTINGS, STYLE_EDITOR_SETTING, toFormSetting, toFormSettings } from "@/lib/agent-settings";
 import { AgentSettingsForm } from "./agent-settings-form";
 import { LoginForm } from "./login-form";
 
@@ -20,7 +20,7 @@ beforeEach(() => {
   mocks.search = "";
 });
 
-// The picked option of one toggle, e.g. checked("Writer", "Model").
+// The picked option of one toggle, e.g. checked("Writer", "Quality").
 function checked(agent: string, legend: string) {
   const group = within(screen.getByRole("region", { name: agent })).getByRole("group", { name: legend });
   return within(group)
@@ -29,20 +29,24 @@ function checked(agent: string, legend: string) {
     ?.closest("label")?.textContent;
 }
 
+// What the page passes to the form: "good" or "better", never a model name.
+const defaults = toFormSettings(DEFAULT_AGENT_SETTINGS);
+const styleEditor = toFormSetting(STYLE_EDITOR_SETTING);
+
 describe("AgentSettingsForm", () => {
   it("shows the stored choice for each agent", () => {
-    render(<AgentSettingsForm settings={{ ...DEFAULT_AGENT_SETTINGS, writer: { model: "opus", effort: "medium" } }} />);
+    render(<AgentSettingsForm settings={{ ...defaults, writer: { model: "better", effort: "medium" } }} styleEditor={styleEditor} />);
 
-    expect(checked("Writer", "Model")).toBe("Opus");
+    expect(checked("Writer", "Quality")).toBe("Better");
     expect(checked("Writer", "Effort")).toBe("Medium");
-    expect(checked("Fact-checker", "Model")).toBe("Opus");
-    expect(checked("Researcher", "Model")).toBe("Sonnet");
+    expect(checked("Fact-checker", "Quality")).toBe("Better");
+    expect(checked("Researcher", "Quality")).toBe("Good");
   });
 
   it("shows the style editor as fixed, with no controls", () => {
-    render(<AgentSettingsForm settings={DEFAULT_AGENT_SETTINGS} />);
+    render(<AgentSettingsForm settings={defaults} styleEditor={styleEditor} />);
     const editor = screen.getByRole("region", { name: "Style editor" });
-    expect(editor).toHaveTextContent("Fixed: Sonnet, low effort");
+    expect(editor).toHaveTextContent("Fixed: Good, low effort");
     expect(within(editor).queryByRole("radio")).toBeNull();
   });
 
@@ -51,24 +55,24 @@ describe("AgentSettingsForm", () => {
       message: "Saved. Your next run uses these settings.",
       values: Object.fromEntries(data) as Record<string, string>,
     }));
-    render(<AgentSettingsForm settings={DEFAULT_AGENT_SETTINGS} />);
+    render(<AgentSettingsForm settings={defaults} styleEditor={styleEditor} />);
 
     const writer = screen.getByRole("region", { name: "Writer" });
-    await userEvent.click(within(writer).getByRole("radio", { name: "Opus" }));
+    await userEvent.click(within(writer).getByRole("radio", { name: "Better" }));
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
     const sent = Object.fromEntries(mocks.saveAgentSettings.mock.calls[0][1] as FormData);
     expect(sent).toEqual({
-      "researcher.model": "sonnet",
+      "researcher.model": "good",
       "researcher.effort": "high",
-      "writer.model": "opus",
+      "writer.model": "better",
       "writer.effort": "high",
-      "fact_checker.model": "opus",
+      "fact_checker.model": "better",
       "fact_checker.effort": "high",
     });
     // The form shows what was saved, not the old stored value.
-    expect(checked("Writer", "Model")).toBe("Opus");
+    expect(checked("Writer", "Quality")).toBe("Better");
   });
 });
 

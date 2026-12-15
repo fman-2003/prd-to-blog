@@ -101,13 +101,13 @@ function usageOf(message: Message): Usage {
 function assertFinished(message: Message) {
   if (message.stop_reason === "refusal") {
     const category = message.stop_details?.category ?? "unknown";
-    throw new Error(`Claude declined this request (category: ${category})`);
+    throw new Error(`The agent declined this request (category: ${category})`);
   }
   if (message.stop_reason === "max_tokens") {
-    throw new Error("Claude ran out of output tokens before finishing");
+    throw new Error("The agent ran out of output tokens before finishing");
   }
   if (message.stop_reason === "pause_turn") {
-    throw new Error("Claude's web research did not finish (still paused)");
+    throw new Error("The agent's web research did not finish (still paused)");
   }
 }
 
@@ -161,7 +161,7 @@ export async function callStructured<S extends z.ZodType>({
 
   assertFinished(response);
   if (response.parsed_output == null) {
-    throw new Error("Claude's reply did not match the expected schema");
+    throw new Error("The agent's reply did not match the expected schema");
   }
   return { data: response.parsed_output as z.infer<S>, usage: usageOf(response), model: response.model };
 }
@@ -203,7 +203,7 @@ export async function callWithWebSearch({
   }
 
   const last = messages.at(-1);
-  if (!last) throw new Error("Claude returned no response");
+  if (!last) throw new Error("The agent returned no response");
   assertFinished(last);
   return { data: messages, usage, model: last.model };
 }
